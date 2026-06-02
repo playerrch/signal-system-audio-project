@@ -1,0 +1,8 @@
+.venv/
+data/raw/
+__pycache__/
+*.pyc
+.pytest_cache/
+report/*.pdf
+.plans/*
+!.plans/2026-05-27_1_audio-denoising-system.md

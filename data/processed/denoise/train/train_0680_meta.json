@@ -1,0 +1,10 @@
+{
+  "id": "train_0680",
+  "sample_rate": 16000,
+  "noise_type": "impulse",
+  "snr_db": 5,
+  "has_mask": false,
+  "source": "raw",
+  "speech_source": "LibriSpeech/train-clean-100/8095/274345/8095-274345-0031.flac",
+  "noise_source": "synthetic"
+}

@@ -1,0 +1,22 @@
+numpy
+scipy
+librosa
+soundfile
+matplotlib
+# For CUDA 11.8 builds if needed:
+# pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu118
+torch
+torchaudio
+streamlit
+pystoi
+# Optional on Windows; metrics will gracefully degrade when unavailable.
+# pesq
+pywavelets
+tqdm
+pandas
+tabulate
+pydub
+requests
+scikit-learn
+pytest
+huggingface_hub

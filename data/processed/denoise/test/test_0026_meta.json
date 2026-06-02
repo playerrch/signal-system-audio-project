@@ -1,0 +1,10 @@
+{
+  "id": "test_0026",
+  "sample_rate": 16000,
+  "noise_type": "speech_babble",
+  "snr_db": 5,
+  "has_mask": false,
+  "source": "raw",
+  "speech_source": "LibriSpeech/train-clean-100/4088/158077/4088-158077-0069.flac",
+  "noise_source": "synthetic"
+}
