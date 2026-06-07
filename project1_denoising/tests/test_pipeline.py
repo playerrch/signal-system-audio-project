@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -28,12 +29,17 @@ def test_end_to_end_small_pipeline(tmp_path: Path) -> None:
             "1",
             "--source",
             "synthetic",
+            "--duration-s",
+            "1.0",
         ],
         check=True,
     )
 
     noisy_file = next((out_dir / "test").glob("*_noisy.wav"))
     clean_file = Path(str(noisy_file).replace("_noisy.wav", "_clean.wav"))
+    meta_file = Path(str(noisy_file).replace("_noisy.wav", "_meta.json"))
+    meta = json.loads(meta_file.read_text(encoding="utf-8"))
+    assert meta["duration_s"] == 1.0
     noisy, sr = load_audio(noisy_file, target_sr=None)
     clean, _ = load_audio(clean_file, target_sr=sr)
 

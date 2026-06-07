@@ -18,7 +18,7 @@ if str(ROOT) not in sys.path:
 from shared.audio_io import normalize, pad_or_trim, save_audio
 
 SR = 16000
-NOISE_TYPES = ["gaussian", "impulse", "environment", "speech_babble"]
+NOISE_TYPES = ["gaussian", "impulse", "environment", "speech_babble", "appliance"]
 SNR_CHOICES = [0, 5, 10]
 LIBRISPEECH_CANDIDATES = (
     "librispeech_train_clean_100_v2.tar.gz",
@@ -51,6 +51,14 @@ def _make_noise(kind: str, n: int, rng: np.random.Generator) -> np.ndarray:
         a = rng.standard_normal(n).astype(np.float32)
         b = np.roll(a, rng.integers(300, 2000))
         return (0.6 * a + 0.4 * b).astype(np.float32)
+    if kind == "appliance":
+        t = np.arange(n, dtype=np.float32) / SR
+        hum_freq = float(rng.choice([50, 60, 100, 120]))
+        hum = 0.55 * np.sin(2 * np.pi * hum_freq * t)
+        harmonic = 0.25 * np.sin(2 * np.pi * hum_freq * 2 * t + rng.uniform(0, np.pi))
+        motor = 0.15 * np.sin(2 * np.pi * rng.uniform(180, 420) * t + rng.uniform(0, np.pi))
+        jitter = 0.05 * rng.standard_normal(n)
+        return (hum + harmonic + motor + jitter).astype(np.float32)
     raise ValueError(f"Unsupported noise type: {kind}")
 
 
@@ -186,12 +194,11 @@ def _sample_environment_noise_from_raw(
     return _random_segment(wav, target_len, rng)
 
 
-def make_split_synthetic(split_dir: Path, count: int, rng: np.random.Generator) -> None:
+def make_split_synthetic(split_dir: Path, count: int, rng: np.random.Generator, duration_s: float) -> None:
     split_dir.mkdir(parents=True, exist_ok=True)
     for i in range(count):
         item_id = f"{split_dir.name}_{i:04d}"
-        dur = float(rng.uniform(1.0, 3.0))
-        clean = _sine_voice(dur, SR, rng)
+        clean = _sine_voice(duration_s, SR, rng)
         noise_type = str(rng.choice(NOISE_TYPES))
         noise = _make_noise(noise_type, len(clean), rng)
         snr_db = int(rng.choice(SNR_CHOICES))
@@ -206,6 +213,7 @@ def make_split_synthetic(split_dir: Path, count: int, rng: np.random.Generator) 
         meta = {
             "id": item_id,
             "sample_rate": SR,
+            "duration_s": round(float(len(clean) / SR), 3),
             "noise_type": noise_type,
             "snr_db": snr_db,
             "has_mask": has_mask,
@@ -221,6 +229,7 @@ def make_split_raw(
     tar_path: Path,
     zip_path: Path,
     raw_dir: Path,
+    duration_s: float,
 ) -> None:
     split_dir.mkdir(parents=True, exist_ok=True)
     flac_members = _librispeech_flac_index(tar_path, raw_dir)
@@ -232,7 +241,7 @@ def make_split_raw(
 
     for i in range(count):
         item_id = f"{split_dir.name}_{i:04d}"
-        target_len = int(rng.integers(SR, SR * 3 + 1))
+        target_len = int(round(SR * duration_s))
         clean, speech_source = _sample_clean_from_raw(tar_path, flac_members, target_len, rng)
         noise_type = str(rng.choice(NOISE_TYPES))
         if noise_type == "environment":
@@ -253,6 +262,7 @@ def make_split_raw(
         meta = {
             "id": item_id,
             "sample_rate": SR,
+            "duration_s": round(float(len(clean) / SR), 3),
             "noise_type": noise_type,
             "snr_db": snr_db,
             "has_mask": has_mask,
@@ -277,6 +287,7 @@ def main() -> None:
     parser.add_argument("--n-train", type=int, default=800)
     parser.add_argument("--n-val", type=int, default=100)
     parser.add_argument("--n-test", type=int, default=100)
+    parser.add_argument("--duration-s", type=float, default=30.0, help="Duration of each generated audio item in seconds.")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
 
@@ -301,16 +312,18 @@ def main() -> None:
             tar_path,
             zip_path,
             raw_dir,
+            args.duration_s,
         )
     else:
-        make_fn = lambda split_dir, count: make_split_synthetic(split_dir, count, rng)
+        make_fn = lambda split_dir, count: make_split_synthetic(split_dir, count, rng, args.duration_s)
 
     make_fn(out / "train", args.n_train)
     make_fn(out / "val", args.n_val)
     make_fn(out / "test", args.n_test)
     print(
         f"[make_dataset] done output={out}, source={source_mode}, "
-        f"train={args.n_train}, val={args.n_val}, test={args.n_test}, sr={SR}",
+        f"train={args.n_train}, val={args.n_val}, test={args.n_test}, "
+        f"duration_s={args.duration_s}, sr={SR}",
     )
 
 
