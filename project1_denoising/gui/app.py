@@ -26,6 +26,8 @@ from shared.audio_io import load_audio, save_audio
 from shared.metrics import compute_all
 from shared.visualization import plot_mel, plot_stft, plot_waveform
 
+DEMO_NOISE_TYPES = ["gaussian", "impulse", "environment", "speech_babble", "appliance"]
+
 
 @st.cache_resource
 def load_unet() -> UNet1D | None:
@@ -83,6 +85,13 @@ def _algo_run(name: str, wav: np.ndarray, sr: int, unet: UNet1D | None) -> np.nd
     return wav
 
 
+def _demo_noisy_files(duration: str, noise_type: str) -> list[Path]:
+    demo_dir = ROOT / "data/processed/denoise_by_duration" / duration / noise_type
+    if not demo_dir.exists():
+        return []
+    return sorted(demo_dir.glob("*_noisy.wav"))
+
+
 st.set_page_config(page_title="智能音频降噪系统", layout="wide")
 st.title("智能音频降噪系统")
 
@@ -92,14 +101,31 @@ tmp_dir = ROOT / "project1_denoising/results/tmp"
 tmp_dir.mkdir(parents=True, exist_ok=True)
 
 tabs = st.tabs(["降噪", "噪声诊断", "音频修复", "MOS 打分", "批量评估"])
-upload = st.file_uploader("上传 wav 音频", type=["wav"])
 
 wav = None
 sr = None
-if upload is not None:
-    tmp_path = tmp_dir / "uploaded.wav"
-    tmp_path.write_bytes(upload.getvalue())
-    wav, sr = load_audio(tmp_path, target_sr=None)
+selected_name = "unknown.wav"
+st.caption("五类噪声：gaussian / impulse / environment / speech_babble / appliance")
+source_mode = st.radio("音频来源", ["示例数据", "上传音频"], horizontal=True)
+if source_mode == "上传音频":
+    upload = st.file_uploader("上传 wav 音频", type=["wav"])
+    if upload is not None:
+        tmp_path = tmp_dir / "uploaded.wav"
+        tmp_path.write_bytes(upload.getvalue())
+        wav, sr = load_audio(tmp_path, target_sr=None)
+        selected_name = upload.name
+else:
+    c_duration, c_noise, c_sample = st.columns([1, 2, 3])
+    duration = c_duration.selectbox("时长", ["2s", "30s"])
+    noise_type = c_noise.selectbox("噪声类型", DEMO_NOISE_TYPES)
+    demo_files = _demo_noisy_files(duration, noise_type)
+    if not demo_files:
+        c_sample.warning("该组合暂无示例样本。")
+    else:
+        selected_file = c_sample.selectbox("示例样本", demo_files, format_func=lambda p: p.name)
+        wav, sr = load_audio(selected_file, target_sr=None)
+        selected_name = selected_file.name
+        st.caption(f"当前示例：{selected_file}")
 
 unet = load_unet()
 clf = load_noise_clf()
@@ -137,7 +163,7 @@ with tabs[0]:
             df = pd.DataFrame(results)
             st.dataframe(df)
             st.session_state["last_algo_df"] = df
-            st.session_state["last_uploaded_name"] = upload.name
+            st.session_state["last_uploaded_name"] = selected_name
 
 with tabs[1]:
     st.subheader("噪声诊断")
