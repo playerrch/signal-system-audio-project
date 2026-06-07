@@ -46,7 +46,10 @@ def load_noise_clf() -> NoiseClassifier | None:
         return None
     model = NoiseClassifier()
     state = torch.load(ckpt, map_location="cpu")
-    model.load_state_dict(state["model"])
+    try:
+        model.load_state_dict(state["model"])
+    except RuntimeError:
+        return None
     model.eval()
     return model
 
@@ -143,7 +146,7 @@ with tabs[1]:
     else:
         st.write("主导频段：", _dominant_band(wav, sr))
         if clf is None:
-            st.warning("未找到噪声分类器模型，当前仅展示频段诊断。")
+            st.warning("未找到可用噪声分类器模型，或模型类别已更新需重新训练；当前仅展示频段诊断。")
         else:
             label, probs = predict_noise_type(wav, sr, clf, torch.device("cpu"))
             st.write("噪声类型预测：", label)
@@ -153,6 +156,7 @@ with tabs[1]:
                 "impulse": "moving_average / wavelet",
                 "environment": "spectral_subtraction / unet1d",
                 "speech_babble": "unet1d / spectral_subtraction",
+                "appliance": "wiener / spectral_subtraction / fft_threshold",
             }
             st.write("推荐算法：", rec.get(label, "wavelet"))
 

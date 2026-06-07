@@ -6,7 +6,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 import librosa
 
-NOISE_LABELS = ["gaussian", "impulse", "environment", "speech_babble"]
+NOISE_LABELS = ["gaussian", "impulse", "environment", "speech_babble", "appliance"]
 
 
 def extract_features(wav: np.ndarray, sr: int, n_mfcc: int = 64) -> np.ndarray:
@@ -18,7 +18,7 @@ def extract_features(wav: np.ndarray, sr: int, n_mfcc: int = 64) -> np.ndarray:
 
 
 class NoiseClassifier(nn.Module):
-    def __init__(self, in_channels: int = 64 * 3, num_classes: int = 4) -> None:
+    def __init__(self, in_channels: int = 64 * 3, num_classes: int = len(NOISE_LABELS)) -> None:
         super().__init__()
         self.net = nn.Sequential(
             nn.Conv1d(in_channels, 128, kernel_size=5, padding=2),

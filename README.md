@@ -56,12 +56,18 @@ f:\cursor_project\信号\
 .\.venv\Scripts\python.exe project1_denoising\train\make_dataset.py --output data\processed\denoise --n-train 800 --n-val 100 --n-test 100
 ```
 
+默认每条样本时长为 30 秒，对应题目 1 “音频文件时长不少于 30 秒”的验收要求。若只做快速调试，可临时加 `--duration-s 1.0` 生成短样本。
+
+噪声类型覆盖 `gaussian`、`impulse`、`environment`、`speech_babble`、`appliance`，分别对应高斯噪声、脉冲噪声、环境噪声、背景人声和电器噪声。
+
 ### 3.3 训练（当前对话按要求先不执行）
 
 ```powershell
 .\.venv\Scripts\python.exe project1_denoising\train\train_unet1d.py --epochs 30 --gpu-fraction 0.7
 .\.venv\Scripts\python.exe project1_denoising\train\train_classifier.py
 ```
+
+若重新生成了包含 `appliance` 的五类数据，需要重新训练噪声分类器，旧四类 checkpoint 会在 GUI 中自动降级为仅展示频段诊断。
 
 ### 3.4 评估
 
